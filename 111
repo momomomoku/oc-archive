@@ -1,0 +1,51 @@
+(() => {
+  // 1. 注入密碼框 CSS
+  const st = document.getElementById('oc-style');
+  if (st && !st.textContent.includes('.pw-box')) {
+    st.textContent = st.textContent.replace('/* content rating gate */', `/* 密碼解鎖區塊樣式 */
+.pw-box{margin:1.2em 0;padding:20px;border:1px dashed var(--line);border-radius:var(--r);background:var(--soft);text-align:center}
+.pw-box p{margin:0 0 12px;font-size:14px;color:var(--mut)}
+.pw-row{display:flex;gap:8px;justify-content:center;max-width:340px;margin:0 auto}
+.pw-row input{min-height:38px;padding:6px 12px;font-size:14px}
+.pw-row button{min-height:38px;padding:0 16px;white-space:nowrap}
+.pw-err{color:#c0392b;font-size:13px;margin-top:8px;display:none}
+.pw-secret{display:none;text-align:left}
+.pw-box.unlocked{border-style:solid;background:var(--card);text-align:left}
+.pw-box.unlocked .pw-lock-ui{display:none}
+.pw-box.unlocked .pw-secret{display:block}
+/* content rating gate */`);
+  }
+
+  // 2. 注入密碼解析與解鎖邏輯到 oc-script
+  const sc = document.getElementById('oc-script');
+  if (sc && !sc.textContent.includes('unlockPw')) {
+    let code = sc.textContent;
+    code = code.replace(
+      "const FO=/^\\[折疊\\]\\s*(.*)$/,FC=/^\\[\\/折疊\\]$/,TO=/^\\[分頁\\]\\s*(.*)$/,TC=/^\\[\\/分頁\\]$/;",
+      "const FO=/^\\[折疊\\]\\s*(.*)$/,FC=/^\\[\\/折疊\\]$/,TO=/^\\[分頁\\]\\s*(.*)$/,TC=/^\\[\\/分頁\\]$/;\nconst PO=/^\\[密碼=(.+?)\\]\\s*(.*)$/,PC=/^\\[\\/密碼\\]$/;"
+    );
+    code = code.replace(
+      " if(m=FO.exec(t)){",
+      ` if(m=PO.exec(t)){flush();const inner=[];let d=1;i++;for(;i<lines.length;i++){const u=lines[i].trim();if(PO.test(u))d++;else if(PC.test(u)&&--d===0)break;inner.push(lines[i])}
+ const pw=esc(m[1].trim()),hint=inl(m[2]||'此檔案已加密，請輸入密碼解鎖：');
+ out.push(\`<div class="pw-box" data-pw="\${pw}"><div class="pw-lock-ui"><p>🔒 \${hint}</p><div class="pw-row"><input type="password" placeholder="輸入密碼…"><button type="button" class="btn pri sm" data-act="unlockPw">解鎖</button></div><div class="pw-err">密碼錯誤，請再試一次</div></div><div class="pw-secret">\${mdL(inner)}</div></div>\`);continue}
+ if(m=FO.exec(t)){`
+    );
+    code = code.replace("if(FC.test(t)||TC.test(t))continue;", "if(FC.test(t)||TC.test(t)||PC.test(t))continue;");
+    code = code.replace(
+      " gateOk(d,b){",
+      ` unlockPw(d,b){const box=b.closest('.pw-box'),inp=box.querySelector('input'),err=box.querySelector('.pw-err');if(inp.value.trim()===box.dataset.pw){box.classList.add('unlocked')}else{err.style.display='block';inp.value='';inp.focus()}},
+ gateOk(d,b){`
+    );
+    sc.textContent = code;
+  }
+
+  // 3. 自動打包並觸發下載全新的 index.html
+  const g = id => document.getElementById(id)?.outerHTML || '';
+  const html = '<!DOCTYPE html>\n<html lang="zh-Hant">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>' + document.title + '</title>\n' + g('oc-fonts') + '\n' + g('oc-style') + '\n</head>\n<body>\n<div id="app"><p class="boot">載入中…</p></div>\n<script id="oc-data" type="application/json"><\/script>\n' + g('oc-script') + '\n</body>\n</html>\n';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+  a.download = 'index.html';
+  a.click();
+  console.log('✅ 已成功生成並下載加好密碼功能的 index.html！');
+})();
